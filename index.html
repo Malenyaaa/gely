@@ -619,9 +619,9 @@ window.GELY_EN = {
     "wählen, woher die Achse kommt — TCL-Export, aus Elementen oder aus Messpunkten.": "choose where the axis comes from — TCL export, from elements or from survey points.",
     "aus zwei gemessenen Punkten. Dann trägt die IFC die Landeskoordinate.": "from two surveyed points. The IFC then carries the national grid coordinates.",
     "Ausrundung geradlinig gerechnet. Die Gradiente wird zwischen ihren Punkten geradlinig gerechnet; Ausrundungen bildet das Werkzeug nicht nach. Bei Station {0} m bleiben dadurch {1} mm unberücksichtigt. Gemeint ist der Stich in der Mitte der Ausrundung, Halbmesser × Neigungsänderung² / {2}.": "Vertical curve calculated as straight. The gradient line is calculated as straight between its points; the tool does not reproduce vertical curves. At chainage {0} m, {1} mm are therefore not taken into account. This is the versine at the middle of the vertical curve, radius × change of gradient² / {2}.",
-    "Aussehen": "Appearance",
-    "Aussehen Klassisch: nur Farben, Schrift und Kanten ändern sich, alles bleibt an seinem Platz": "Appearance Classic: only colours, font and edges change, everything stays in place",
-    "Aussehen Modern: nur Farben, Schrift und Kanten ändern sich, alles bleibt an seinem Platz": "Appearance Modern: only colours, font and edges change, everything stays in place",
+    "Aussehen": "Style",
+    "Aussehen Klassisch: nur Farben, Schrift und Kanten ändern sich, alles bleibt an seinem Platz": "Style Classic: only colours, font and edges change, everything stays in place",
+    "Aussehen Modern: nur Farben, Schrift und Kanten ändern sich, alles bleibt an seinem Platz": "Style Modern: only colours, font and edges change, everything stays in place",
     "Außendurchmesser und Wanddicke der Rohre, je Bauteil einzeln. Das Blatt Gel {0} sieht für alle {1}×{2} mm vor. Die Bögen an den Enden und die Rohrschlaufe am Geländerohr sind aus dem Handlaufrohr gebogen. Die Höhe h zählt bis Oberkante Handlauf.": "Outside diameter and wall thickness of the tubes, for each component individually. Sheet Gel {0} specifies {1}×{2} mm for all of them. The bends at the ends and the tube loop at the end extension are bent from the handrail tube. Height h is measured to the top of the handrail.",
     "außenliegender Fußgängerstreifen": "outer pedestrian strip",
     "b": "b",
@@ -3632,9 +3632,9 @@ try{ if(localStorage.getItem("gely-symbole") === "symbol") document.documentElem
   --tat-grund:#f0f2ef;
   --tat-ink:#15181a;
   --tat-hover-ink:#15181a;
-  --gleiter-fuell:color-mix(in srgb,#2e8b5f 45%,#15181a);
+  --gleiter-fuell:color-mix(in srgb,#2f6fb0 45%,#15181a);
   --gleiter-ink:#f0f2ef;
-  --wahl-strich:#9cc8a4;
+  --wahl-strich:#8cb6de;
   --gleiter-schatten:none;
   --wahl-hover:color-mix(in srgb,#f0f2ef 5%,transparent);
 
@@ -5709,9 +5709,9 @@ nav.abschnitte.sym-menue :is(a.sym-ziel,.gruppe),.lsw-nav.sym-menue :is(button.s
    sonst verzieht sich die Rundung). Steht er noch nicht (verborgene Ebene,
    gleich nach dem Laden), trägt der gewählte Knopf die Kachel selbst. */
 /* Kachel deckend aus dem Auswahlgrün, dieselbe Tönung wie der Gleiter der Wahlbahnen
-   (--gleiter-fuell); dunkel ein kräftiges Grün (#2e8b5f) statt --blau (dort fast weiß, wirkte grau) */
+   (--gleiter-fuell); dunkel ein kräftiges Blau (#2f6fb0) statt --blau (dort fast weiß, wirkte grau) */
 :root{--sym-kachel:color-mix(in srgb,#1f6f4a 26%,#fbfaf6)}
-:root[data-theme=dunkel]{--sym-kachel:color-mix(in srgb,#2e8b5f 45%,#15181a)}
+:root[data-theme=dunkel]{--sym-kachel:color-mix(in srgb,#2f6fb0 45%,#15181a)}
 .sym-riegel,.sym-riegel-s{position:absolute;left:0;top:0;width:100px;height:32px;z-index:0;display:none;pointer-events:none;background:var(--sym-kachel);transform-origin:0 0}
 .sym-riegel{background:transparent}
 .sym-riegel::after,.bt-leiste > .bt-sym::before{content:"";position:absolute;inset:4px 5px;border-radius:6px;background:var(--sym-kachel)}
@@ -5915,6 +5915,99 @@ nav.abschnitte.sym-menue :is(a.sym-ziel,.gruppe),.lsw-nav.sym-menue :is(button.s
   :is(.app.hud .hud-dock,.gely-fuss,.leiste) > :is(.sym-wahl,.pult-skin,.fuss-thema):has(> .fehlt-meldung:not([hidden])){flex-wrap:wrap;height:auto;min-height:var(--fuss-zeile)}
   :is(.sym-wahl,.pult-skin,.fuss-thema) > .fehlt-meldung{flex:1 1 100%;margin:4px 0 6px}
 }
+/* Symbol und Wort einer Wahltaste: das Symbol zeigt sich nur dort, wo die Taste klein ist (unten) */
+.segment button > .k-sym{display:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+
+/* ===========================================================================
+   EINSTELLUNGEN IM KOPF, KLEINE SYMBOLE UNTEN (breite Fenster)
+   Kopf jeder Spalte: links „Gely“, darunter der Stand; rechts Sprache DE | EN,
+   Farbschema Sonne | Mond und Rückgängig | Wiederholen. Ganz unten eine Zeile:
+   links der Urhebervermerk, rechts Symbole und Aussehen als kleine Symbole.
+   Schmale Fenster behalten die Zeilen mit Beschriftung in der Schublade.
+   =========================================================================== */
+:root{--kopf-vk:32px;--kopf-wahl:28px;--aus-wort:50px}
+/* Rückgängig ohne Schritt: nur leiser, auch auf schmalen Fenstern (nicht gestrichelt) */
+:root :is(.verlauf-knopf,.lsw-vk)[aria-disabled=true]{border-style:solid}
+:root[data-skin=paletten] :is(.verlauf-knopf,.lsw-vk)[aria-disabled=true]{border-style:solid;border-color:var(--kbev-hell) var(--kbev-dunkel) var(--kbev-dunkel) var(--kbev-hell)}
+@media screen and (min-width:1001px){
+  /* Rückgängig | Wiederholen: ein Paar mit gemeinsamer Mittelkante; ohne Schritt nur leiser */
+  .app.hud .hud-dock .verlauf,.lsw-name .lsw-verlauf{gap:0 !important}
+  .app.hud .hud-dock .verlauf-knopf,.lsw-name .lsw-vk{position:relative;width:var(--kopf-vk);height:28px}
+  .app.hud .hud-dock .verlauf-knopf + .verlauf-knopf,.lsw-name .lsw-vk + .lsw-vk{margin-left:-1px}
+  .app.hud .hud-dock .verlauf-knopf:hover,.lsw-name .lsw-vk:hover{z-index:1}
+  :root .app.hud .hud-dock .verlauf-knopf[aria-disabled=true],:root .lsw-name .lsw-vk[aria-disabled=true]{border-style:solid;color:var(--ink-leise)}
+  :root .app.hud .hud-dock .verlauf-knopf[aria-disabled=true]:hover,:root .lsw-name .lsw-vk[aria-disabled=true]:hover{background:transparent;border-color:var(--feld-rand);color:var(--ink-leise)}
+  :root[data-skin=paletten] .app.hud .hud-dock .verlauf-knopf[aria-disabled=true],:root[data-skin=paletten] .lsw-name .lsw-vk[aria-disabled=true],
+  :root[data-skin=paletten] .app.hud .hud-dock .verlauf-knopf[aria-disabled=true]:hover,:root[data-skin=paletten] .lsw-name .lsw-vk[aria-disabled=true]:hover{
+    border-style:solid;border-color:var(--kbev-hell) var(--kbev-dunkel) var(--kbev-dunkel) var(--kbev-hell);background:var(--pal);color:var(--ink-leise)}
+
+  /* Name oben, der Stand darunter (lange Stände enden mit …, ganz im Tooltip) */
+  .app.hud .leiste-kopf b{display:block}
+  .app.hud .leiste-kopf small{display:block;max-width:calc(var(--pult-b) - 217px);overflow:hidden;text-overflow:ellipsis}
+  .lsw-spalte{position:relative}
+  .lsw-spalte > .lsw-name{position:static}
+  .lsw-spalte > .lsw-name small{position:absolute;left:12px;top:25px;max-width:calc(100% - 217px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* Sprache und Farbschema rechts im Kopf, links neben Rückgängig */
+  .app.hud .hud-dock > :is(#pult-sprache-zeile,.fuss-thema),
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.fuss-sprache,.fuss-thema){
+    position:absolute;top:calc(-1 * var(--pult-kopf) + 8px);height:28px !important;padding:0 !important;gap:0 !important;grid-area:auto !important;min-height:0 !important;flex-wrap:nowrap !important;
+    border:0 !important;box-shadow:none !important;background:none !important;z-index:3}
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.fuss-sprache,.fuss-thema){top:8px}
+  .app.hud .hud-dock > .fuss-thema,:root .lsw-spalte > .gely-fuss.lsw-fuss > .fuss-thema{right:calc(10px + 2 * var(--kopf-vk) - 1px + 8px)}
+  .app.hud .hud-dock > #pult-sprache-zeile,:root .lsw-spalte > .gely-fuss.lsw-fuss > .fuss-sprache{right:calc(10px + 2 * var(--kopf-vk) - 1px + 8px + 2 * var(--kopf-wahl) + 6px)}
+  :root .app.hud .hud-dock > :is(#pult-sprache-zeile,.fuss-thema.leiste-fuss) > :is(span:first-child,.fuell),
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.fuss-sprache.pult-skin,.fuss-thema.leiste-fuss) > :is(span:first-child,.fuell){display:none !important}
+  :root .app.hud .hud-dock > :is(#pult-sprache-zeile,.fuss-thema.leiste-fuss) > .segment,
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.fuss-sprache.pult-skin,.fuss-thema.leiste-fuss) > .segment{width:calc(2 * var(--kopf-wahl)) !important;height:28px !important;min-height:28px;margin:0 !important}
+  :root .app.hud .hud-dock > :is(#pult-sprache-zeile,.fuss-thema.leiste-fuss) > .segment > button,
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.fuss-sprache.pult-skin,.fuss-thema.leiste-fuss) > .segment > button{
+    flex:none !important;width:var(--kopf-wahl);height:28px;min-height:26px;padding:0 !important;display:grid;place-items:center}
+  /* Ein gelber Kasten aus dem Kopf hängt darunter, so breit wie die Spalte (Wand, Kappe, Treppe,
+     Bauwerk: er folgt der Fußzeile, die den Ort trägt, und steht trotzdem oben unter dem Kopf) */
+  :root .app.hud .hud-dock > :is(#pult-sprache-zeile,.fuss-thema) > .fehlt-meldung{position:absolute;top:34px;width:calc(var(--pult-b) - 17px);margin:0 !important;z-index:9}
+  :root .app.hud .hud-dock > .fuss-thema > .fehlt-meldung{right:calc(8px - (10px + 2 * var(--kopf-vk) - 1px + 8px))}
+  :root .app.hud .hud-dock > #pult-sprache-zeile > .fehlt-meldung{right:calc(8px - (10px + 2 * var(--kopf-vk) - 1px + 8px + 2 * var(--kopf-wahl) + 6px))}
+  :root .lsw-spalte > .gely-fuss.lsw-fuss + .fehlt-meldung{position:absolute;top:48px;left:8px;right:8px;margin:0 !important;z-index:9}
+  /* Klassisch: im schwarzen Titelbalken dieselbe dunkle Plastik wie Rückgängig */
+  :root[data-skin=paletten] .app.hud .hud-dock > :is(#pult-sprache-zeile,.fuss-thema),
+  :root[data-skin=paletten] .lsw-spalte > .gely-fuss > :is(.fuss-sprache,.fuss-thema){
+    --pal:#4a4b4a;--pal-tief:#2a2b2a;--kbev-hell:#8a8c8a;--kbev-dunkel:#0a0a0a;--bev-hell:#6a6b6a;--ink:#f2f2f2;--ink-leise:#b9bab8;
+    --gedrueckt-strich:#7fd3c6;--gedrueckt-ink:#ffffff;--gedrueckt-tiefe:rgba(0,0,0,.55)}
+
+  /* Symbol statt Wort: im Kopf (Farbschema) und unten (Symbole, Aussehen); das Wort bleibt für Vorleser */
+  .app.hud .hud-dock > :is(.fuss-thema,.sym-wahl,#pult-skin) .segment button > .k-sym,
+  .lsw-spalte > .gely-fuss > :is(.fuss-thema,.sym-wahl,.pult-skin) .segment button > .k-sym{display:block}
+  .app.hud .hud-dock > :is(.fuss-thema,.sym-wahl,#pult-skin) .segment button > .k-wort,
+  .lsw-spalte > .gely-fuss > :is(.fuss-thema,.sym-wahl,.pult-skin) .segment button > .k-wort{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+  /* Ganz unten eine Zeile: Symbole | Aussehen klein rechts, der Urhebervermerk links */
+  :root .app.hud .hud-dock > :is(.sym-wahl,#pult-skin){grid-row:8;grid-column:1 / 3;height:34px}
+  :root .app.hud .hud-dock > .sym-wahl{justify-content:flex-end;padding:0 calc(12px + 2 * var(--kopf-wahl) + 11px + var(--aus-wort) + 5px) 0 12px !important}
+  :root .app.hud .hud-dock > #pult-skin{justify-self:end;padding:0 12px 0 0 !important;border-top:1px solid transparent !important}
+  :root .lsw-spalte > .gely-fuss.lsw-fuss{flex-direction:row;justify-content:flex-end;align-items:center;gap:10px;box-sizing:content-box;height:34px;padding:0 12px !important;
+    border-top:1px solid var(--kante) !important}
+  :root[data-skin=paletten] .lsw-spalte > .gely-fuss.lsw-fuss{border-top:1px solid var(--bev-dunkel) !important;box-shadow:inset 0 1px 0 var(--bev-hell)}
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.sym-wahl,.pult-skin:not(.fuss-sprache)){height:34px;padding:0 !important;border:0 !important;box-shadow:none !important}
+  :root .app.hud .hud-dock > :is(.sym-wahl.pult-skin,#pult-skin.pult-skin) > :is(.fuell),
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.sym-wahl.pult-skin,.pult-skin:not(.fuss-sprache)) > :is(.fuell){display:none !important}
+  /* Ein kleiner Name vor jedem Paar sagt, worum es geht; „Aussehen“ hat eine feste Breite, damit alles in jedem Reiter auf demselben Pixel steht */
+  :root .app.hud .hud-dock > :is(.sym-wahl.pult-skin,#pult-skin.pult-skin),
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.sym-wahl.pult-skin,.pult-skin:not(.fuss-sprache)){gap:6px}
+  :root .app.hud .hud-dock > :is(.sym-wahl.pult-skin,#pult-skin.pult-skin) > span:first-child,
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.sym-wahl.pult-skin,.pult-skin:not(.fuss-sprache)) > span:first-child{flex:none;font-size:11.5px;line-height:28px}
+  :root .app.hud .hud-dock > #pult-skin.pult-skin > span:first-child,
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > .pult-skin:not(.fuss-sprache):not(.sym-wahl) > span:first-child{min-width:var(--aus-wort);text-align:right}
+  :root .app.hud .hud-dock > :is(.sym-wahl.pult-skin,#pult-skin.pult-skin) > .segment,
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.sym-wahl.pult-skin,.pult-skin:not(.fuss-sprache)) > .segment{width:calc(2 * var(--kopf-wahl)) !important;height:28px !important;min-height:28px}
+  :root .app.hud .hud-dock > :is(.sym-wahl.pult-skin,#pult-skin.pult-skin) > .segment > button,
+  :root .lsw-spalte > .gely-fuss.lsw-fuss > :is(.sym-wahl.pult-skin,.pult-skin:not(.fuss-sprache)) > .segment > button{
+    flex:none !important;width:var(--kopf-wahl);height:28px;min-height:28px;padding:0 !important;display:grid;place-items:center}
+  .app.hud .urheber{top:auto;bottom:0;right:auto;left:calc(100% - var(--pult-b) + 13px);width:auto;padding:0;line-height:34px;z-index:6}
+  .lsw-spalte > .lsw-name .urheber{top:auto;bottom:0;left:12px;line-height:34px}
+  :root[data-skin=paletten] :is(.app.hud,.lsw-name) .urheber{color:var(--ink-leise)}
+}
 
 /* ===========================================================================
    TAFELN EINHEITLICH — Kopf, Felder, Export in jedem Reiter gleich gebaut
@@ -6049,7 +6142,7 @@ nav.abschnitte.sym-menue :is(a.sym-ziel,.gruppe),.lsw-nav.sym-menue :is(button.s
     <div class="leiste-fuss fuss-thema">
       <span id="thema-titel">Farbschema</span><span class="fuell"></span>
       <div class="segment" id="themaschalter" role="group" aria-labelledby="thema-titel">
-        <button type="button" data-thema="hell" aria-pressed="true" title="Helles Farbschema">Hell</button><button type="button" data-thema="dunkel" aria-pressed="false" title="Dunkles Farbschema">Dunkel</button>
+        <button type="button" data-thema="hell" aria-pressed="true" title="Helles Farbschema"><svg class="k-sym" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg><span class="k-wort">Hell</span></button><button type="button" data-thema="dunkel" aria-pressed="false" title="Dunkles Farbschema"><svg class="k-sym" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6Z"/></svg><span class="k-wort">Dunkel</span></button>
       </div>
     </div>
   </aside>
@@ -23066,11 +23159,14 @@ try{
   // Sichtbar heißen sie „Modern" und „Klassisch"; intern bleiben pult und paletten, damit eine gemerkte Wahl weiter gilt
   const SKINS = {pult: "Modern", paletten: "Klassisch"};
   const SKIN_NAMEN = {modern: "pult", klassisch: "paletten"};
+  // Kleine Symbole (breit unten): Modern flach, Klassisch erhaben mit Schatten; das Wort bleibt für Vorleser
+  const SKIN_SYM = {pult: '<svg class="k-sym" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9"/></svg>',
+    paletten: '<svg class="k-sym" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="10.5" height="9"/><path d="M4.5 13.6h9.9V5" stroke-width="1.8" stroke-linecap="butt"/></svg>'};
   const skinWahl = document.createElement("div");
   skinWahl.className = "pult-skin"; skinWahl.id = "pult-skin";
   skinWahl.innerHTML = '<span id="pult-skin-titel">Aussehen</span><span class="fuell"></span>' +
     '<div class="segment" role="group" aria-labelledby="pult-skin-titel">' +
-    Object.keys(SKINS).map(k => `<button type="button" data-skin="${k}" aria-pressed="false" title="Aussehen ${SKINS[k]}: nur Farben, Schrift und Kanten ändern sich, alles bleibt an seinem Platz">${SKINS[k]}</button>`).join("") +
+    Object.keys(SKINS).map(k => `<button type="button" data-skin="${k}" aria-pressed="false" title="Aussehen ${SKINS[k]}: nur Farben, Schrift und Kanten ändern sich, alles bleibt an seinem Platz">${SKIN_SYM[k]}<span class="k-wort">${SKINS[k]}</span></button>`).join("") +
     '</div>';
   /* Sprache DE | EN in einer eigenen Zeile darunter: wechselt die ganze Seite (lädt neu, der Stand
      geht mit). Die Knöpfe tragen ihren Namen in der eigenen Sprache und werden nie übersetzt. */
@@ -28070,7 +28166,7 @@ const WOERTER = {
   "kein Teil mit Lage": "no part with a location",
   "{0} von {1} Teilen in der IFC": "{0} of {1} parts in the IFC",
   "Farbschema": "Colour scheme", "hell": "light", "dunkel": "dark",
-  "Das Aussehen lässt sich in dieser Fassung nicht umschalten.": "The appearance cannot be switched in this version.",
+  "Das Aussehen lässt sich in dieser Fassung nicht umschalten.": "The style cannot be switched in this version.",
   "Das Farbschema lässt sich in dieser Fassung nicht umschalten.": "The colour scheme cannot be switched in this version.",
   "Noch nichts im Bauwerk. Ein Teil steht hier, sobald es in seinem Reiter berechnet ist.": "Nothing in the structure yet. A part appears here as soon as it is calculated in its tab.",
   "Kein Teil hat eine Lage auf der Trasse. 3D und IFC zeigen nur, was an einer Achse liegt — die Teile ohne Lage stehen gelb in der Liste.":
@@ -28290,6 +28386,12 @@ function ebene(wurzel){
    nimmt den Stand aller Reiter mit). Oben unter dem Namen der
    Urhebervermerk des Werkzeugs. */
 const SKINS = [["pult", "Modern"], ["paletten", "Klassisch"]];
+// Kleine Symbole der Tasten (breit unten bzw. im Kopf; das Wort bleibt für Vorleser und schmale Fenster)
+const KSYM = d => `<svg class="k-sym" viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
+const K_HELL = KSYM('<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>');
+const K_DUNKEL = KSYM('<path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6Z"/>');
+const K_SKIN = {pult: KSYM('<rect x="2.5" y="3.5" width="11" height="9"/>'),
+  paletten: KSYM('<rect x="2" y="2.5" width="10.5" height="9"/><path d="M4.5 13.6h9.9V5" stroke-width="1.8" stroke-linecap="butt"/>')};
 let fussNr = 0;
 const skinJetzt = () => html.dataset.skin || "pult";
 function fussNachziehen(){
@@ -28310,7 +28412,7 @@ function ausstatten(w){
   fuss.classList.add("gely-fuss");
   fuss.innerHTML = (document.getElementById("pult-skin") ? `<div class="pult-skin"><span id="gely-fuss-titel-${n}">Aussehen</span><span class="fuell"></span>` +
       `<div class="segment" role="group" aria-labelledby="gely-fuss-titel-${n}">` +
-      SKINS.map(([k, t]) => `<button type="button" data-skin="${k}" aria-pressed="${k === skinJetzt()}" title="Aussehen ${t}: nur Farben, Schrift und Kanten ändern sich, alles bleibt an seinem Platz">${t}</button>`).join("") +
+      SKINS.map(([k, t]) => `<button type="button" data-skin="${k}" aria-pressed="${k === skinJetzt()}" title="Aussehen ${t}: nur Farben, Schrift und Kanten ändern sich, alles bleibt an seinem Platz">${K_SKIN[k]}<span class="k-wort">${t}</span></button>`).join("") +
       '</div></div>' : '') +
     (S ? `<div class="pult-skin fuss-sprache"><span id="gely-fuss-sprache-${n}">Sprache</span><span class="fuell"></span>` +
       `<div class="segment pult-sprache" role="group" aria-labelledby="gely-fuss-sprache-${n}" data-kein-tr>` +
@@ -28318,8 +28420,8 @@ function ausstatten(w){
       '</div></div>' : '') +
     `<div class="leiste-fuss fuss-thema"><span id="gely-fuss-thema-${n}">Farbschema</span><span class="fuell"></span>` +
     `<div class="segment" role="group" aria-labelledby="gely-fuss-thema-${n}">` +
-    '<button type="button" data-thema="hell" aria-pressed="false" title="Helles Farbschema">Hell</button>' +
-    '<button type="button" data-thema="dunkel" aria-pressed="false" title="Dunkles Farbschema">Dunkel</button></div></div>';
+    `<button type="button" data-thema="hell" aria-pressed="false" title="Helles Farbschema">${K_HELL}<span class="k-wort">Hell</span></button>` +
+    `<button type="button" data-thema="dunkel" aria-pressed="false" title="Dunkles Farbschema">${K_DUNKEL}<span class="k-wort">Dunkel</span></button></div></div>`;
   fuss.addEventListener("click", ev => {
     const b = ev.target.closest("button");
     if(!b || !fuss.contains(b)) return;
@@ -38550,7 +38652,7 @@ let ANM_REF = null;
 const reiterName = () => [roh("art"), ...MAPPE.map(e => e.s.werte.art || "boesch")].every(a => !a || a === "boesch") ? "Böschungstreppe" : "Treppe";
 function artNamen(E){
   const k = hol("tr-kopfname"), t = artVon(E.art).name;
-  if(k.textContent !== optText(t)){ k.textContent = t; wurzel.setAttribute("aria-label", t); }
+  if(k.textContent !== optText(t)){ k.textContent = t; k.title = t; wurzel.setAttribute("aria-label", t); }
   if(ANM_REF) ANM_REF.name = reiterName();
 }
 
@@ -40558,8 +40660,8 @@ function menueZeichnen(id){
 let SYMBOL = html.classList.contains("nur-symbol");
 const WAHL_HTML = n => `<span id="sym-wahl-titel-${n}">Symbole</span><span class="fuell"></span>` +
   `<div class="segment" role="group" aria-labelledby="sym-wahl-titel-${n}">` +
-  `<button type="button" data-sym="wort" aria-pressed="${!SYMBOL}" title="Unter jedem Symbol steht ein kurzes Wort">mit Wort</button>` +
-  `<button type="button" data-sym="symbol" aria-pressed="${SYMBOL}" title="Nur die Symbole; der Name steht im Tooltip">nur Symbol</button></div>`;
+  `<button type="button" data-sym="wort" aria-pressed="${!SYMBOL}" title="Unter jedem Symbol steht ein kurzes Wort"><svg class="k-sym" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="1.5" width="9" height="7.5"/><path d="M4.5 12.5h7"/></svg><span class="k-wort">mit Wort</span></button>` +
+  `<button type="button" data-sym="symbol" aria-pressed="${SYMBOL}" title="Nur die Symbole; der Name steht im Tooltip"><svg class="k-sym" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9"/></svg><span class="k-wort">nur Symbol</span></button></div>`;
 let wahlNr = 0;
 function wahlEinsetzen(vor, extra){
   const d = document.createElement("div");
