@@ -3779,8 +3779,8 @@ nav.abschnitte .gruppe{text-transform:none;letter-spacing:0;font-size:11.5px;fon
 #karte-ansicht.hud-buehne{inset:0 var(--pult-b) var(--pult-unten) 0;background:var(--bp)}
 #zeichnung.buehne::before,#zeichnung.buehne::after{display:none}
 /* Unter einer Eingabe deckt nichts die Bühne: Kopf und Kasten bleiben */
-.spalten:not(.k-ergebnis) #karte-ansicht.hud-buehne.hud-verdeckt .bp-kopf{display:flex}
-.spalten:not(.k-ergebnis) #karte-ansicht.hud-buehne.hud-verdeckt > .fehlt-meldung:not([hidden]){display:block}
+.spalten #karte-ansicht.hud-buehne.hud-verdeckt .bp-kopf{display:flex}
+.spalten #karte-ansicht.hud-buehne.hud-verdeckt > .fehlt-meldung:not([hidden]){display:block}
 #karte-ansicht.hud-buehne .bp-kopf{
   left:0;top:0;width:auto;right:0;padding:0 10px 0 14px;height:30px;gap:6px;
   border-bottom:1px solid var(--kante);background:var(--bp);
@@ -3816,8 +3816,8 @@ nav.abschnitte .gruppe{text-transform:none;letter-spacing:0;font-size:11.5px;fon
 .app.hud .spalten.k-umschalten:not(.k-ergebnis) .pruefung > span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .pruef-kurz{font-family:var(--s)}
 
-/* Ergebnis (Prüfungen & Zahlen, Export, Nachschlagen): als Blatt im
-   Modellraum */
+/* Ergebnis (Prüfungen & Zahlen, Export, Nachschlagen): steht in der Spalte
+   rechts (Regeln beim Stilblock der Schritte); hier der Grund der Karten */
 .app.hud .spalten.k-ergebnis > section:last-child > *{background:var(--karte);border:1px solid var(--kante)}
 .app.hud .spalten.k-ergebnis{justify-content:flex-start}
 .app.hud .karte-kopf h2{font:700 13px/1.3 var(--s);color:var(--ink)}
@@ -3991,7 +3991,7 @@ nav.abschnitte .gruppe{text-transform:none;letter-spacing:0;font-size:11.5px;fon
    für die 2D-Ansicht. */
 @media screen{
   .app.hud #karte-ansicht.hud-buehne .d3-leiste{left:auto;right:14px;top:auto;bottom:calc(var(--pult-rechts-h,0px) + 12px)}
-  .spalten:not(.k-ergebnis) #karte-ansicht.hud-buehne.hud-verdeckt .d3-leiste:not([hidden]){display:flex}
+  .spalten #karte-ansicht.hud-buehne.hud-verdeckt .d3-leiste:not([hidden]){display:flex}
   .app.hud #karte-ansicht.hud-buehne .d3-leer{left:0;top:30px;width:100%;height:calc(100% - 30px - var(--pult-rechts-h,0px))}
   .app.hud #karte-ansicht.hud-buehne .d3-leiste .minitat,.app.hud #karte-ansicht.hud-buehne .d3-leiste .segment{background:var(--bp);border-color:var(--feld-rand);color:var(--ink)}
   .app.hud:has(.d3-flaeche:not([hidden])) .pult-achse{display:none}
@@ -4007,13 +4007,8 @@ nav.abschnitte .gruppe{text-transform:none;letter-spacing:0;font-size:11.5px;fon
 button.ifc-rot::after{border-radius:0}
 /* Das Achskreuz liegt über der Bühne (die im Inhalt steckt), aber nur, solange sie zu sehen ist */
 .pult-achse{z-index:11}
-.app.hud:has(.spalten.k-ergebnis) .pult-achse,.app.hud:has(.inhalt.hud-rollt) .pult-achse{display:none}
+.app.hud:has(.inhalt.hud-rollt) .pult-achse{display:none}
 @media(max-width:900px){ .spalten{border-radius:0} }
-/* Ein Ergebnis liegt als Blatt über dem Modellraum: Kopf, Kasten und 3D-Leiste der Ansicht darunter sind nicht zu bedienen */
-@media screen{
-  .spalten.k-ergebnis #karte-ansicht.hud-buehne :is(.bp-kopf,.d3-leiste),
-  .spalten.k-ergebnis #karte-ansicht.hud-buehne > .fehlt-meldung{display:none !important}
-}
 ::placeholder{color:var(--ink-leise);opacity:1}
 .pult-befehl ::placeholder{color:var(--bz-alt)}
 
@@ -4301,8 +4296,14 @@ button.ifc-rot::after{border-radius:0}
   border-color:var(--kbev-hell) var(--kbev-dunkel) var(--kbev-dunkel) var(--kbev-hell);background:var(--pal)}
 :root[data-skin=paletten] .band .status.fehler .pult-urteil{border-color:var(--rot);color:var(--rot)}
 
-/* Ergebnis als Blatt über dem Modellraum */
-:root[data-skin=paletten] .app.hud .spalten.k-ergebnis > section:last-child > *{background:var(--pal);border:1px solid var(--rahmen-aussen)}
+/* Ergebnis in der Spalte rechts: wie die Eingabekarte, ein Titelbalken je Karte */
+@media screen{
+  :root[data-skin=paletten] .app.hud .spalten.k-umschalten.k-ergebnis > section:last-child{background:var(--pal);border-top:1px solid var(--rahmen-aussen)}
+  :root[data-skin=paletten] .app.hud .spalten.k-umschalten.k-ergebnis > section:last-child > :not(#karte-ansicht),
+  :root[data-skin=paletten] .app.hud .spalten.k-umschalten.k-ergebnis > section:last-child .karte{
+    border:0;border-bottom:1px solid var(--bev-dunkel);box-shadow:none;background:transparent}
+  :root[data-skin=paletten] .app.hud .spalten.k-umschalten.k-ergebnis > section:last-child .karte-kopf{margin:0;padding:2px 6px 2px 10px}
+}
 :root[data-skin=paletten] :is(.kachel,.formel){background:var(--feld)}
 
 /* Schmale Fenster: Kopfzeile und Leistenkopf als Titelbalken */
@@ -4441,7 +4442,7 @@ html:not(.pult-still):not(.pult-laden) .app.hud .spalten.k-umschalten:not(.k-erg
   html[data-pult-richtung=hoch]:not(.pult-still):not(.pult-laden) .app.hud .spalten.k-umschalten:not(.k-ergebnis) > section:first-child > *{
     transform:translateY(calc(-6px * var(--pult-weg)))}
 }
-/* Ergebnis-Blatt: kommt von der Spalte her über den Modellraum */
+/* Ergebnis in der Spalte: blendet ein und rückt von rechts nach */
 html:not(.pult-still):not(.pult-laden) .app.hud .spalten.k-ergebnis > section:last-child > *{
   transition:opacity var(--dauer-lang) var(--kurve-raus),transform var(--dauer-lang) var(--kurve-raus) !important}
 @starting-style{
@@ -5495,19 +5496,42 @@ html.treppe-an,html.treppe-an body{overflow:hidden}
 /* Geländer: die Reihe liegt unter dem Kopf der Bühne */
 #karte-ansicht.hud-buehne > .sym-schritte{position:absolute;left:0;right:0;top:var(--bt-kopf);z-index:3}
 #karte-ansicht:not(.hud-buehne) > .sym-schritte{position:relative}
-/* Ein Ergebnis (Prüfungen, Export, Nachschlagen) liegt als Blatt über der Bühne: Kopf und
-   Schritte bleiben darüber stehen, damit man jederzeit zurück zu einem Schritt oder Bauteil kommt */
+/* Ein Ergebnis (Prüfungen, Export, Nachschlagen) steht in der Spalte rechts, am Platz der
+   Eingabekarte, wie bei den anderen Bauteilen. Die Bühne bleibt frei und bedienbar: Kopf,
+   Schritte und Zeichnung wie bei einer Eingabe. Die Spalte rollt für sich; ihr Rad zoomt die
+   Zeichnung nicht. */
 @media screen{
-  .spalten.k-ergebnis #karte-ansicht.hud-buehne > .bp-kopf{display:flex !important;z-index:12}
-  .spalten.k-ergebnis #karte-ansicht.hud-buehne > .bp-kopf > :not(.bt-leiste){visibility:hidden}
-  .spalten.k-ergebnis #karte-ansicht.hud-buehne > .sym-schritte{z-index:12}
-  /* Der Platz für Kopf und Schritte ist Außenabstand, kein Innenrand: die Spalten liegen über der
-     Bühne (die steht in ihrer eigenen Ebene darunter), und nur so geht ein Klick dort durch bis zu
-     Bauteil-Leiste und Schritten. Das Blatt selbst nimmt Klick und Rad (rollt, statt die verdeckte
-     Zeichnung zu zoomen). */
-  .app.hud .spalten.k-ergebnis > section:last-child{margin-top:calc(var(--bt-kopf) + var(--sym-reihe-h,58px));pointer-events:auto}
   .app.hud .spalten.k-ergebnis{pointer-events:none}
-  .app.hud .spalten.k-ergebnis > section:last-child > #karte-ansicht.hud-buehne{position:fixed}
+  .app.hud .spalten.k-umschalten.k-ergebnis > section:last-child{
+    position:fixed;right:0;left:auto;top:var(--pult-ein-t,240px);bottom:var(--pult-ein-u,160px);width:calc(var(--pult-b) - 1px);
+    margin:0;padding:0;display:block;overflow-y:auto;scrollbar-gutter:stable;scrollbar-width:thin;z-index:5;pointer-events:auto;
+    background:var(--karte);border-top:1px solid var(--kante)}
+  .app.hud .spalten.k-ergebnis > section:last-child > #karte-ansicht.hud-buehne{position:fixed;pointer-events:auto}
+  .app.hud .spalten.k-umschalten.k-ergebnis > section:last-child > :not(#karte-ansicht),
+  .app.hud .spalten.k-umschalten.k-ergebnis > section:last-child .karte{
+    margin:0;border:0;border-bottom:1px solid var(--kante);border-radius:0;box-shadow:none;background:transparent}
+  .app.hud .spalten.k-umschalten.k-ergebnis > section:last-child .reihe{gap:0}
+  .app.hud .spalten.k-umschalten.k-ergebnis > section:last-child .karte-kopf{padding:7px 12px}
+  .app.hud .spalten.k-umschalten.k-ergebnis > section:last-child .karte-koerper{padding:2px 12px 12px}
+  /* Export: in der schmalen Spalte untereinander, die Knöpfe vor den Erklärungen */
+  .app.hud .spalten.k-umschalten.k-ergebnis #karte-export:not(.k-aus){display:block}
+  .app.hud .spalten.k-umschalten.k-ergebnis #karte-export > #feld-kachel{padding:4px 12px 12px}
+  .app.hud .spalten.k-umschalten.k-ergebnis #karte-export #feld-umfang{padding:8px 12px 2px !important}
+  .app.hud .spalten.k-umschalten.k-ergebnis #karte-export > .tafel{padding:10px 12px 12px;display:flex;flex-direction:column}
+  .app.hud .spalten.k-umschalten.k-ergebnis #karte-export > .tafel[hidden]{display:none}
+  .app.hud .spalten.k-umschalten.k-ergebnis #karte-export > .tafel > .export{order:-1;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0 0 10px}
+  /* Der gelbe Kasten eines Exportknopfs steht hinter den Knöpfen (fehltKasten) und rückt mit vor */
+  .app.hud .spalten.k-umschalten.k-ergebnis #karte-export > .tafel > .export + .fehlt-meldung{order:-1;margin:0 0 10px}
+  .app.hud .spalten.k-umschalten.k-ergebnis #karte-export > .tafel > .hinweis-kasten{margin:0 0 8px}
+  .app.hud .spalten.k-umschalten.k-ergebnis #karte-export > .tafel > .k-frage-zeile{align-self:flex-start}
+  .app.hud .spalten.k-umschalten.k-ergebnis #karte-export .eingabereihe{flex-wrap:wrap}
+  /* Nachschlagen: die Formeln brechen in der Spalte um */
+  .app.hud .spalten.k-umschalten.k-ergebnis .formel{overflow-wrap:anywhere}
+  /* Die Mappe öffnet sich am selben Platz: was darunter liegt, ist solange nicht erreichbar (die Bühne bleibt) */
+  .app.hud.mappe-offen .spalten.k-ergebnis > section:last-child > :not(#karte-ansicht){visibility:hidden}
+  /* Ohne HUD (Klassisch-Fenster unter 1001 px, Druck) ist Platz: die Erklärungen im Export bleiben offen */
+  .app:not(.hud) #karte-export > .tafel > p.hilfe.k-zu{display:block}
+  .app:not(.hud) #karte-export > .tafel > .k-frage-zeile{display:none}
 }
 /* Die anderen Ebenen: die Reihe ist eine Zeile im Raster der Ansicht */
 .lsw-raum.sym-mit-schritten{grid-template-rows:var(--bt-kopf) auto minmax(0,1fr) auto auto}
@@ -6789,7 +6813,7 @@ nav.abschnitte.sym-menue :is(a.sym-ziel,.gruppe),.lsw-nav.sym-menue :is(button.s
             die <i>Sonderfelder</i> in der Karte <i>Teilung</i> setzen einzelne Felder anders, das Ohr steht je Ende um sein
             eigenes Maß über. Was davon wirkt, zeigt das Bild <i>Trasse</i> (im Abschnitt <i>Trasse</i>) — Grundriss und
             Höhenverlauf mit jedem Pfosten.</p>
-            <p class="hilfe" style="margin:6px 0 0">Welcher <b>Rand</b> geschrieben wird, steht
+            <p class="hilfe" data-offen style="margin:6px 0 0">Welcher <b>Rand</b> geschrieben wird, steht
             in der Karte <i>Trasse</i> und auf dem Knopf. <b>Für das zweite Geländer nur die Achse
             unter <i>Trasse</i> wechseln und hier noch einmal drücken</b>; die Datei wird nach der Achse benannt.</p>
             <p class="hilfe" id="trasse-info" style="margin:8px 0 0">Keine Trasse geladen.</p>
@@ -17301,12 +17325,35 @@ try{
     knopf.setAttribute("aria-controls", p.id);
     knopf.addEventListener("click", () => schalten(knopf, p, p.classList.contains("k-zu")));
     schalten(knopf, p, false);
+    return knopf;
   }
   LINKS.querySelectorAll("p.hilfe").forEach(p => {
     if(p.matches("#tcl-info, #fuss-neben") || p.closest("#sonder-liste")) return;      // ein Stand, keine Erklärung
     const klappe = p.closest("details");
     if(klappe && !klappe.classList.contains("karte")) return;                         // schon in einer eigenen Klappe
     einklappen(p);
+  });
+  /* Der Export steht im HUD in der Spalte rechts: die Erklärungen der Wege „gerade“ und
+     „auf eine Trasse“ klappen dort zu, damit die Knöpfe ins Bild passen (ohne HUD bleiben sie
+     offen, Regel im Stilblock der Schritte). Die Zeilen mit Kennung (export-info,
+     trasse-info …) sind ein Stand, Absätze mit data-offen eine Bedienanweisung; beide bleiben
+     offen. Stehen mehrere Absätze unmittelbar hintereinander, klappt sie eine Zeile
+     „Erklärung“ gemeinsam. Aufgeklappt rückt der Text in der rollenden Spalte ins Bild. */
+  const insBild = (knopf, p) => knopf.addEventListener("click", () => {
+    if(knopf.getAttribute("aria-expanded") === "true")
+      setTimeout(() => { if(p.getClientRects().length) p.scrollIntoView({block: "nearest"}); }, 80);
+  });
+  let vorige = null;                                   // {p, knopf} des zuletzt eingeklappten Absatzes
+  document.querySelectorAll("#karte-export > .tafel > p.hilfe:not([id]):not([data-offen])").forEach(p => {
+    if(vorige && p.previousElementSibling === vorige.p){
+      const knopf = vorige.knopf;
+      if(!p.id) p.id = "k-hilfe-" + (++nr);
+      knopf.setAttribute("aria-controls", knopf.getAttribute("aria-controls") + " " + p.id);
+      p.classList.add("k-zu");
+      knopf.addEventListener("click", () => p.classList.toggle("k-zu", knopf.getAttribute("aria-expanded") !== "true"));
+      insBild(knopf, p);
+      vorige = {p, knopf};
+    }else{ const knopf = einklappen(p); insBild(knopf, p); vorige = {p, knopf}; }
   });
 }catch(e){
   // Lieber offene Hilfetexte als ein Werkzeug, das nicht startet.
