@@ -6015,21 +6015,26 @@ nav.abschnitte.sym-menue :is(a.sym-ziel,.gruppe),.lsw-nav.sym-menue :is(button.s
   .lsw-spalte > .lsw-name .urheber{top:auto;bottom:0;left:12px;line-height:34px}
   :root[data-skin=paletten] :is(.app.hud,.lsw-name) .urheber{color:var(--ink-leise)}
 }
-/* Modern, breite Ansicht: die vier Einstellungen (Sprache, Farbschema, Symbole, Aussehen) als
-   Pillen, damit sie sich von den Wahlen der Eingabe abheben; Klassisch bleibt kantig wie alles dort.
+/* Modern, breite Ansicht: die vier Einstellungen (Sprache, Farbschema, Symbole, Aussehen) heben
+   sich von den Wahlen der Eingabe ab — leicht gerundeter Rahmen, die Markierung des Gewählten sitzt
+   mit 3 px Luft darin, statt die Hälfte des Rahmens zu füllen. Kantig wie der Rest des Werkzeugs,
+   keine Pillen (runde Schalter wirkten neben dem kantigen Rest fremd). Klassisch bleibt, wie es ist.
    Nicht abgeschnitten (overflow), sonst gingen Fokusring und vergrößerte Klickfläche verloren:
    die Knöpfe teilen sich die Innenfläche, der erste und der letzte tragen die Rundung selbst. */
 @media screen and (min-width:1001px){
   :root:not([data-skin=paletten]) :is(.app.hud .hud-dock,.lsw-spalte > .gely-fuss) > :is(#pult-sprache-zeile,.fuss-sprache,.fuss-thema,.sym-wahl,#pult-skin,.pult-skin) > .segment{
-    border-radius:999px}
+    border-radius:3px}
   :root:not([data-skin=paletten]) :is(.app.hud .hud-dock,.lsw-spalte > .gely-fuss) > :is(#pult-sprache-zeile,.fuss-sprache,.fuss-thema,.sym-wahl,#pult-skin,.pult-skin) > .segment > button{
     width:50%;height:100%;min-height:0}
   :root:not([data-skin=paletten]) :is(.app.hud .hud-dock,.lsw-spalte > .gely-fuss) > :is(#pult-sprache-zeile,.fuss-sprache,.fuss-thema,.sym-wahl,#pult-skin,.pult-skin) > .segment > button:first-of-type{
-    border-radius:999px 0 0 999px}
+    border-radius:3px 0 0 3px}
   :root:not([data-skin=paletten]) :is(.app.hud .hud-dock,.lsw-spalte > .gely-fuss) > :is(#pult-sprache-zeile,.fuss-sprache,.fuss-thema,.sym-wahl,#pult-skin,.pult-skin) > .segment > button:last-of-type{
-    border-radius:0 999px 999px 0}
+    border-radius:0 3px 3px 0}
+  /* Die Markierung eingesetzt; der gewählte Knopf selbst bleibt dann leer, sonst füllte er wieder die halbe Fläche */
   :root:not([data-skin=paletten]) :is(.app.hud .hud-dock,.lsw-spalte > .gely-fuss) > :is(#pult-sprache-zeile,.fuss-sprache,.fuss-thema,.sym-wahl,#pult-skin,.pult-skin) > .segment > :is(.gleiter,.pult-marke){
-    border-radius:999px}
+    border-radius:0;clip-path:inset(3px round 2px)}
+  :root:not([data-skin=paletten]) :is(.app.hud .hud-dock,.lsw-spalte > .gely-fuss) > :is(#pult-sprache-zeile,.fuss-sprache,.fuss-thema,.sym-wahl,#pult-skin,.pult-skin) > .segment:has(> :is(.gleiter,.pult-marke)) > button[aria-pressed=true]{
+    background:transparent !important}
 }
 
 /* ===========================================================================
