@@ -7559,6 +7559,10 @@ function sonderBefunde(r){
     : `Nicht lesbar: „${esc(f.stueck)}“. Erlaubt sind Zahlen und Bereiche, durch Komma getrennt, zum Beispiel 1-3, 5, 7-9. Dieses Stück wirkt nicht.`);
     for(const d of g.gedreht) aus[k].push(
       `Bereich „${esc(d.stueck)}“ als ${d.von}-${d.bis} gelesen: von war größer als bis. So wirkt er jetzt — war etwas anderes gemeint, den Bereich ändern.`);
+    if(r && r.t && s.art === "typ" && TYPEN[s.wert]){
+      const grund = sonderTypGrund(r.t, TYPEN[s.wert]);
+      if(grund) aus[k].push(`${TYPEN[s.wert].kurz} passt nicht zu ${r.t.kurz}: ${grund} Der Eintrag wirkt nicht. Möglich sind ein passender Typ oder ein Feld ohne Füllung.`);
+    }
     if(r && r.gueltig && s.ausserhalb && s.ausserhalb.length){
       const a = s.ausserhalb;
       aus[k].push(`${feldWort(a)} gibt es nicht — das Geländer hat ${r.n} Feld${r.n > 1 ? "er" : ""}. ` +
@@ -7679,11 +7683,43 @@ function rechnen(){
   for(const s of sonder){ s.gelesen = felderLesen(s.felder); s.wirksam = []; s.ausserhalb = []; }
 
   if(r.gueltig){
-    /* 1. Anzahl der Felder – gerechnet oder vorgegeben */
-    r.nAuto = Math.max(1, Math.ceil(netto / t.aMax));
+    /* 1. Anzahl der Felder – gerechnet oder vorgegeben.
+       Knickt die Trasse zwischen den Endpfosten (Achse aus Messpunkten), steht an
+       jeder Ecke ein Pfosten, und jeder gerade Lauf wird für sich geteilt
+       (Entscheidung des Nutzers, 07.12.2026: gefertigt wird je Lauf). Bis dahin
+       lief die Teilung über die Ecken hinweg, und Holm und Handlauf knickten
+       zwischen zwei Pfosten. Eine vorgegebene Feldzahl verteilt sich auf die
+       Läufe, jeder bekommt mindestens ein Feld.
+       Eine Ecke näher als eine Pfostenbreite am Endpfosten oder an der vorigen
+       Ecke zählt nicht – dort stünde ein zweiter Pfosten im ersten (etwa wenn
+       e₁ die Ecke treffen soll und die Bogenlänge um Millimeter abweicht). */
     r.handTeilung = teilModus === "hand";
     const nWunsch = Math.round(zahl("nHand"));
-    r.n = r.handTeilung && nWunsch >= 1 ? nWunsch : r.nAuto;
+    const abst = Math.max(1, t.pfosten || 0);
+    r.ecken = [];
+    for(const k of gelEcken())
+      if(k - (r.ecken.length ? r.ecken[r.ecken.length-1] : e1) >= abst && L - e2 - k >= abst) r.ecken.push(k);
+    if(r.ecken.length){
+      const g = [e1, ...r.ecken, L - e2];
+      const lauf = [];
+      for(let j = 0; j < g.length - 1; j++) lauf.push({von: g[j], bis: g[j+1], l: g[j+1] - g[j]});
+      for(const x of lauf) x.n = Math.max(1, Math.ceil(x.l / t.aMax));
+      r.nAuto = lauf.reduce((s, x) => s + x.n, 0);
+      if(r.handTeilung && nWunsch >= 1){
+        for(const x of lauf) x.n = 1;
+        for(let rest = nWunsch - lauf.length; rest > 0; rest--){
+          let w = 0;
+          for(let j = 1; j < lauf.length; j++) if(lauf[j].l / lauf[j].n > lauf[w].l / lauf[w].n) w = j;
+          lauf[w].n++;
+        }
+      }
+      r.laeufe = lauf;
+      r.nWunsch = nWunsch;
+      r.n = lauf.reduce((s, x) => s + x.n, 0);
+    } else {
+      r.nAuto = Math.max(1, Math.ceil(netto / t.aMax));
+      r.n = r.handTeilung && nWunsch >= 1 ? nWunsch : r.nAuto;
+    }
     r.pfosten = r.n + 1;
 
     /* 1b. Welche Felder ein Sonderfeld-Eintrag trifft. Eine Nummer jenseits
@@ -7715,7 +7751,36 @@ function rechnen(){
     /* 3. Achsen und Felder aufbauen */
     r.achsen = [e1];
     r.felder = [];
-    for(let i = 1; i <= r.n; i++){
+    if(r.laeufe){
+      /* Je Lauf: Felder eigener Länge vorweg, der Rest des Laufs teilt sich.
+         Das letzte Feld eines Laufs endet genau an der Ecke — auch wenn dort
+         nur Felder eigener Länge liegen und ihre Summe nicht aufgeht. Für die
+         Prüfung bleibt das sichtbar: aRest ist der engste Lauf (≤ 0, wenn die
+         eigenen Längen einen Lauf schon füllen), schlussLauf der Lauf, dessen
+         eigene Längen am weitesten an seiner Ecke vorbeigehen. */
+      let i = 0, aGroesst = 0, aEng = null;
+      r.schlussLauf = null;
+      for(const x of r.laeufe){
+        let eigenL = 0, eigenN = 0;
+        for(let k = i + 1; k <= i + x.n; k++) if(eigen.has(k)){ eigenL += eigen.get(k); eigenN++; }
+        x.a = x.n > eigenN ? (x.l - eigenL) / (x.n - eigenN) : 0;
+        if(x.n > eigenN){ aGroesst = Math.max(aGroesst, x.a); aEng = aEng === null ? x.a : Math.min(aEng, x.a); }
+        else if(Math.abs(x.von + eigenL - x.bis) > Math.abs(r.schlussLauf ? r.schlussLauf.d : 0))
+          r.schlussLauf = {d: x.von + eigenL - x.bis, ecke: x.bis, soll: x.l};
+        for(let k = 1; k <= x.n; k++){
+          i++;
+          const von = r.achsen[i-1];
+          const bis = k === x.n ? x.bis
+                    : eigenN === 0 ? x.von + k * x.a
+                    : von + (eigen.has(i) ? eigen.get(i) : x.a);
+          r.achsen.push(bis);
+          r.felder.push({i, von, bis, laenge: bis - von, sonder: sonderFuer(i, r.sonderKonflikte)});
+        }
+      }
+      // Regelabstand: der weiteste Lauf – an ihm hängen lichte Weite und Höchstmaß
+      r.a = aGroesst > 0 ? aGroesst : netto / r.n;
+      r.aRest = aEng === null ? 0 : aEng;
+    } else for(let i = 1; i <= r.n; i++){
       const von = r.achsen[i-1];
       /* Ohne Felder eigener Länge exakt wie früher rechnen: e₁ + i·a statt
          fortlaufender Summe. Beides ist mathematisch gleich, im Fließkomma
@@ -7727,7 +7792,8 @@ function rechnen(){
     }
     r.aKleinst = Math.min(...r.felder.map(f => f.laenge));
     r.aGroesst = Math.max(...r.felder.map(f => f.laenge));
-    r.schluss  = r.achsen[r.n] - (L - e2);      // Abweichung vom Endpfosten, soll 0 sein
+    r.schluss  = r.schlussLauf ? r.schlussLauf.d   // je Lauf: Abweichung an seiner Ecke
+                               : r.achsen[r.n] - (L - e2);      // Abweichung vom Endpfosten, soll 0 sein
     r.lFW      = r.a - t.pfosten;
     r.holme    = t.holme ? holmZahl : 0;
 
@@ -7790,8 +7856,9 @@ function pruefen(r){
   if(!r.gueltig){
     p("neutral","Keine Teilung","L − e₁ − e₂ muss größer als 0 sein.");
   } else if(r.aRest <= 0 && r.eigenZahl < r.n){
-    p("fehler","Sonderfelder zu lang",
-      `Die Felder mit eigener Länge belegen bereits die ganze Strecke – für die übrigen bleibt nichts übrig.`);
+    p("fehler","Sonderfelder zu lang", r.laeufe
+      ? `Die Felder mit eigener Länge füllen einen geraden Abschnitt (zwischen Endpfosten und Ecke oder zwei Ecken) schon ganz – für die übrigen Felder dort bleibt nichts übrig.`
+      : `Die Felder mit eigener Länge belegen bereits die ganze Strecke – für die übrigen bleibt nichts übrig.`);
   } else if(r.aGroesst > t.aMax + 1e-9){
     p("fehler","Pfostenabstand zu groß",
       `${fmt(r.aGroesst)} ${einheit} über dem Höchstmaß von ${t.aMax} mm.` +
@@ -7803,13 +7870,28 @@ function pruefen(r){
   }
 
   if(r.gueltig && Math.abs(r.schluss) > 0.5)
-    p("fehler","Feldlängen gehen nicht auf",
-      `Der letzte Pfosten liegt ${fmt(Math.abs(r.schluss))} ${einheit} ${r.schluss > 0 ? "hinter" : "vor"} L − e₂. ` +
-      `Alle Felder haben eine eigene Länge, ihre Summe muss ${fmt(r.netto)} ${einheit} ergeben.`);
+    p("fehler","Feldlängen gehen nicht auf", r.schlussLauf
+      ? (() => {
+          const ziel = Math.abs(r.schlussLauf.ecke - (r.L - r.e2)) < 1e-6
+            ? "am Endpfosten" : `an der Ecke bei ${fmt(r.schlussLauf.ecke)} ${einheit}`;
+          return `In einem geraden Abschnitt haben alle Felder eine eigene Länge. Ihre Summe muss ` +
+                 `${fmt(r.schlussLauf.soll)} ${einheit} ergeben, sie endet ${fmt(Math.abs(r.schluss))} ${einheit} ` +
+                 `${r.schluss > 0 ? "hinter" : "vor"} dem Pfosten ${ziel}. Das letzte Feld dort endet trotzdem ${ziel}.`;
+        })()
+      : `Der letzte Pfosten liegt ${fmt(Math.abs(r.schluss))} ${einheit} ${r.schluss > 0 ? "hinter" : "vor"} L − e₂. ` +
+        `Alle Felder haben eine eigene Länge, ihre Summe muss ${fmt(r.netto)} ${einheit} ergeben.`);
 
   if(r.gueltig && r.handTeilung)
     p(r.n === r.nAuto ? "ok" : "hinweis","Teilung von Hand",
-      `${r.n} Feld${r.n>1?"er":""} vorgegeben, gerechnet ergäbe ${r.nAuto}.`);
+      `${r.n} Feld${r.n>1?"er":""} vorgegeben, gerechnet ergäbe ${r.nAuto}.` +
+      (r.laeufe && r.nWunsch >= 1 && r.nWunsch < r.laeufe.length
+        ? ` Eingetragen ${r.nWunsch === 1 ? "war 1 Feld" : "waren " + r.nWunsch + " Felder"}: an jeder Ecke steht ein Pfosten, ` +
+          `und jeder der ${r.laeufe.length} geraden Abschnitte braucht mindestens ein Feld.`
+        : ""));
+  if(r.gueltig && r.laeufe)
+    p("neutral","Ecken",
+      `Die Linie knickt ${r.laeufe.length === 2 ? "einmal" : (r.laeufe.length - 1) + "-mal"} zwischen den Endpfosten. An jeder Ecke steht ein Pfosten, ` +
+      `jeder gerade Abschnitt ist für sich geteilt (${r.laeufe.map(x => x.n).join(" + ")} Felder).`);
 
   if(t.randMin === 0){
     p("neutral","Randabstand","Für diesen Typ ist kein Mindestmaß vorgegeben.");
@@ -7908,23 +7990,44 @@ function pruefen(r){
   }
 
   // Grenzabstände der Holme, z. B. Ril 804.9060A01 Abschn. 3(3): je ≤ 500 mm
-  if(t.holmAbstand && r.gueltig && r.h && r.holme){
-    const z = holmHoehen(r);
-    if(z.length){
-      const kanten = [0, ...z, r.h];
-      let groesst = 0;
-      for(let i = 1; i < kanten.length; i++) groesst = Math.max(groesst, kanten[i] - kanten[i-1]);
-      if(groesst > t.holmAbstand + 1e-9)
-        p("fehler","Holmabstand zu groß",
-          `Größter Abstand ${fmt(groesst)} ${einheit}, zulässig sind ${t.holmAbstand} mm ` +
-          `(Lauffläche → Knieholmachse und Knieholmachse → OK Handlauf).`);
-      else
-        p("ok","Holmabstände eingehalten",`Größter Abstand ${fmt(groesst)} ${einheit}, zulässig ${t.holmAbstand} mm.`);
+  /* Geprüft werden die Holme des Haupttyps und die Holme in Feldern eines
+     anderen Holmgeländers (holmFeldTyp) – jeweils nach der Regel ihres Typs.
+     Gemeldet wird der ungünstigste Fall. */
+  const holmSaetze = [];
+  if(r.gueltig && r.h){
+    if(r.holme) holmSaetze.push({tt: t, z: holmHoehen(r)});
+    const gesehen = new Set([t.kurz]);
+    for(const fd of r.felder || []){
+      const tf = holmFeldTyp(r, fd);
+      if(!tf || gesehen.has(tf.kurz)) continue;
+      gesehen.add(tf.kurz);
+      holmSaetze.push({tt: tf, z: holmFeldHoehen(r, tf)});
     }
   }
-  if(t.holmFest && r.h && !t.holmFest(r.h))
+  let schlimmst = null;
+  for(const {tt, z} of holmSaetze){
+    if(!tt.holmAbstand || !z.length) continue;
+    const kanten = [0, ...z, r.h];
+    let g = 0;
+    for(let i = 1; i < kanten.length; i++) g = Math.max(g, kanten[i] - kanten[i-1]);
+    if(!schlimmst || g - tt.holmAbstand > schlimmst.groesst - schlimmst.zul) schlimmst = {groesst: g, zul: tt.holmAbstand};
+  }
+  if(schlimmst){
+    const {groesst, zul} = schlimmst;
+    {
+      if(groesst > zul + 1e-9)
+        p("fehler","Holmabstand zu groß",
+          `Größter Abstand ${fmt(groesst)} ${einheit}, zulässig sind ${zul} mm ` +
+          `(Lauffläche → Knieholmachse und Knieholmachse → OK Handlauf).`);
+      else
+        p("ok","Holmabstände eingehalten",`Größter Abstand ${fmt(groesst)} ${einheit}, zulässig ${zul} mm.`);
+    }
+  }
+  // Auch für die Typen der Holmfelder
+  for(const tt of [t, ...holmSaetze.map(s => s.tt).filter(x => x !== t)])
+  if(tt.holmFest && r.h && !tt.holmFest(r.h))
     p("hinweis","Holmhöhen nicht tabelliert",
-      `${t.kurz} gibt die Holmhöhen nur für h = 1000 und h = 1100 mm an. ` +
+      `${tt.kurz} gibt die Holmhöhen nur für h = 1000 und h = 1100 mm an. ` +
       `Bei h = ${fmt(r.h)} ${einheit} wird gleichmäßig geteilt – das ist eine Annahme, keine Vorgabe des Regelwerks.`);
 
   if(t.gitter){
@@ -8657,6 +8760,14 @@ function zeichnen(r){
     holmAbschnitte(r, eL !== null ? eL : hoxZ1, eR !== null ? eR : hoxZ2)
       .forEach(([a1,a2]) => teil("Holm", a1, z - hhHolm/2, a2 - a1, hhHolm));
   });
+  // Felder eines Holmgeländers: dessen Holme, wie in bauteile()
+  for(const fd of r.felder || []){
+    const tf = holmFeldTyp(r, fd);
+    if(!tf) continue;
+    const hhF = tf.rohr ? tf.qHolm.d : holmHoch(tf);
+    holmFeldHoehen(r, tf).forEach(z =>
+      laengsAbschnitte(r, fd.von, fd.bis).forEach(([a1,a2]) => teil("Holm", a1, z - hhF/2, a2 - a1, hhF)));
+  }
 
   /* ---------- Geländerohr ----------
      Gezeichnet wird, was bauteile() erzeugt hat – nicht noch einmal gerechnet.
@@ -9345,8 +9456,20 @@ function zeigeListen(r){
   $("tab-pfosten").innerHTML = p;
 
   let hl = "";
-  if(r.gueltig && r.holme > 0){
-    holmHoehen(r).forEach((v,i) => hl += `<tr><td>${i+1}</td><td>${fmt(v)}</td></tr>`);
+  // Felder eines anderen Holmgeländers: dessen Holme mit dem Typ davor, je Typ einmal
+  const holmFeldZeilen = [];
+  if(r.gueltig){
+    const gesehen = new Set();
+    for(const fd of r.felder || []){
+      const tf = holmFeldTyp(r, fd);
+      if(!tf || gesehen.has(tf.kurz)) continue;
+      gesehen.add(tf.kurz);
+      holmFeldHoehen(r, tf).forEach((v,i) => holmFeldZeilen.push(`<tr><td>${tf.kurz} · ${i+1}</td><td>${fmt(v)}</td></tr>`));
+    }
+  }
+  if(r.gueltig && (r.holme > 0 || holmFeldZeilen.length)){
+    if(r.holme > 0) holmHoehen(r).forEach((v,i) => hl += `<tr><td>${i+1}</td><td>${fmt(v)}</td></tr>`);
+    hl += holmFeldZeilen.join("");
     hl += `<tr><td>Handlauf</td><td>${fmt(r.h)}</td></tr>`;
   } else hl = `<tr><td colspan="2">Dieser Typ hat keine Holme.</td></tr>`;
   $("tab-holme").innerHTML = hl;
@@ -9721,8 +9844,40 @@ function ohrLaengsEnde(r, seite, art){
 /* Der wirksame Typ eines Feldes: der Haupttyp, sofern kein Sonderfeld „anderer
    Typ" etwas anderes sagt. Eine Stelle für alle – Zeichnung, Bauteile, Holme. */
 function feldTyp(r, fd){
-  return fd.sonder && fd.sonder.typ !== undefined && TYPEN[fd.sonder.typ]
+  return fd.sonder && fd.sonder.typ !== undefined && TYPEN[fd.sonder.typ] && !sonderTypGrund(r.t, TYPEN[fd.sonder.typ])
        ? TYPEN[fd.sonder.typ] : r.t;
+}
+
+/* Passt ein Typ als Sonderfeld „anderer Typ" zum Haupttyp? Leer, wenn ja,
+   sonst der Grund. Nicht zusammen gehen:
+   - GFK und Stahl, in beide Richtungen: zwei getrennte Systeme mit eigenen
+     Pfosten und Verbindern, ein Stoß zwischen beiden ist nicht vorgesehen;
+   - Rechteckholme an Rundrohrpfosten: am Rohr bleibt kaum Schweißfläche.
+   Solche Typen bietet die Auswahl nicht an; kommt ein Eintrag trotzdem
+   (Befehl, gespeicherte Datei), wirkt er nicht und steht am Eintrag. */
+function sonderTypGrund(t, tf){
+  if(!t || !tf || tf.kurz === t.kurz) return "";
+  if(!!t.gfk !== !!tf.gfk)
+    return `${tf.kurz} ist aus ${tf.gfk ? "GFK" : "Stahl"}, ${t.kurz} aus ${t.gfk ? "GFK" : "Stahl"} — zwei getrennte Systeme, ein Stoß zwischen beiden ist nicht vorgesehen.`;
+  if(t.rohr && !tf.rohr && tf.holme && !tf.fuell && !tf.gitter)
+    return `${tf.kurz} hat Rechteckholme, ${t.kurz} Rundrohrpfosten — am Rohr bleibt für den Holm kaum Schweißfläche.`;
+  return "";
+}
+
+/* Ein Feld „anderer Typ" mit einem Holmgeländer (Gel 3, Gel 7, A-GEL 2/3/6):
+   ein solcher Typ hat keine Füllung – seine Holme SIND die Füllung. Das Feld
+   bekommt deshalb die Holme dieses Typs auf dessen Höhen, zwischen die
+   Pfosten gesetzt, und die Holme des Haupttyps sind dort unterbrochen.
+   Gibt den Typ des Feldes zurück oder null. */
+function holmFeldTyp(r, fd){
+  // Gel 5 mit durchlaufenden Stäben kennt keine feldweise Füllung
+  if(r.durchlaufend || (fd.sonder && fd.sonder.leer !== undefined)) return null;
+  const tf = feldTyp(r, fd);
+  return tf.kurz !== r.t.kurz && tf.holme && !tf.fuell && !tf.gitter ? tf : null;
+}
+// Achshöhen und Querschnitt der Holme in einem solchen Feld
+function holmFeldHoehen(r, tf){
+  return holmHoehen(Object.assign({}, r, {t: tf, holme: tf.holme.regel(r.h)}));
 }
 
 // Bricht die Strecke [x1,x2] an einer Liste von Lücken auf.
@@ -9765,7 +9920,7 @@ function holmAbschnitte(r, x1, x2){
   const luecken = fugenLuecken(r, x1, x2);
   if(r.felder) for(const fd of r.felder){
     const frei = fd.sonder && fd.sonder.leer !== undefined;
-    if(!frei && feldTyp(r, fd).holme) continue;
+    if(!frei && feldTyp(r, fd).holme && !holmFeldTyp(r, fd)) continue;
     const a = Math.max(x1, fd.von), b = Math.min(x2, fd.bis);
     if(b > a) luecken.push([a, b]);
   }
@@ -9883,6 +10038,11 @@ function bauteile(r){
     verankBauen(r, achse, quader);
     for(let k = markeV; k < aus.length; k++){
       aus[k].verank = true;
+      /* Die Achse des Pfostens, zu dem das Teil gehört: auf der Trasse richten
+         sich alle Teile der Verankerung nach ihr, nicht nach der Stelle, an der
+         sie selbst sitzen – sonst drehen Dübel und Anker an einer Ecke mit dem
+         Schenkel, auf dem sie liegen, und stehen neben ihrer Fußplatte. */
+      aus[k].pfostenAchse = achse;
       /* Und: liegt es auf der Kappe? Mörtelbett und Fußplatte liegen darauf,
          Dübel, Anker, Scheibe und Mutter gehen durch die Platte hindurch — sie
          alle folgen der Kappenneigung. Der Pfostenschuh nicht: er steckt den
@@ -10010,6 +10170,29 @@ function bauteile(r){
       else       quader("Holm", t.qHolm, a1, -hq/2, z - hh/2, a2 - a1, hq, hh);
     }
   });
+
+  // Felder eines Holmgeländers: dessen Holme, von Pfostenachse zu Pfostenachse
+  if(!r.durchlaufend) for(const fd of r.felder){
+    const tf = holmFeldTyp(r, fd);
+    if(!tf) continue;
+    const hqF = holmQuer(tf), hhF = holmHoch(tf);
+    holmFeldHoehen(r, tf).forEach(z => {
+      for(const [a1, a2] of laengsAbschnitte(r, fd.von, fd.bis)){
+        if(a2 - a1 < 1) continue;
+        if(tf.rohr){
+          // wie oben: dicker als das Pfostenrohr, dann stumpf an die Pfostenflanke
+          let b1 = a1, b2 = a2;
+          const dP = t.qPfosten && t.qPfosten.d, dH = tf.qHolm.d;
+          if(dP && dH > dP + 1e-6){
+            if(r.achsen.some(x => Math.abs(x - a1) < 1e-6)) b1 = a1 + dP/2;
+            if(r.achsen.some(x => Math.abs(x - a2) < 1e-6)) b2 = a2 - dP/2;
+          }
+          if(b2 - b1 >= 1) quader("Holm", tf.qHolm, b1, -dH/2, z - dH/2, b2 - b1, dH, dH);
+        }
+        else quader("Holm", tf.qHolm, a1, -hqF/2, z - hhF/2, a2 - a1, hqF, hhF);
+      }
+    });
+  }
 
   /* Füllung. Höhenlage gilt für alle Felder gleich; die Teilung kommt je Feld
      aus r.felder, damit ungleiche und Sonderfelder wirken. */
@@ -10337,6 +10520,52 @@ function rahmenBahn(tab, u1, u2){
   return {o: p, ex, ey: vKreuz(ez, ex), ez, laenge: l};
 }
 
+/* ---------- Stehende Teile im Feld sitzen auf der Sehne ----------
+   Holm, Handlauf und Gitterrahmen laufen je Feld als Sehne von Pfosten zu
+   Pfosten (bzw. bis zum Knick). Ein Füllstab oder ein senkrechter Gitterstab
+   ist an ihnen befestigt – er gehört also auf dieselbe Sehne, nicht auf die
+   Kurve. Auf der Kurve stand er um das Stichmaß a²/(8R) daneben, mitten im
+   Feld am meisten: bei a = 2 m und R = 20 m 25 mm nach außen.
+
+   Grenzen sind die Pfostenachsen und Knicke wie in segmentiere() und dazu
+   die Enden der tragenden Längsteile (ab 100 mm, also ohne Laschen): wo ein
+   Handlauf an einer Dehnfuge oder am Eckbogen endet oder ein Gitterrahmen vor
+   dem Pfosten, läuft dessen Sehne nur bis dorthin, und die Teile daneben
+   gehören auf diese kürzere Sehne. Zusammenfallendes zählt einmal. Außerhalb
+   (Ohr) und auf einer Grenze selbst (Pfosten) bleibt der lotrechte Rahmen auf
+   der Kurve. */
+function feldGrenzen(achsen, knicke, teile){
+  const enden = [];
+  for(const q of teile || []){
+    const laengs = q.art === "profil" ||
+                   (q.art === "quader" && q.dx > q.dz && q.achse !== "y" && q.achse !== "z");
+    const l = q.art === "profil" ? q.laenge : q.dx;
+    if(laengs && l >= 100) enden.push(q.x, q.x + l);
+  }
+  return achsen.concat(knicke || [], enden)
+    .sort((a, b) => a - b)
+    .filter((g, i, a) => i === 0 || g - a[i-1] > 1);
+}
+function feldBei(grenzen, u){
+  if(!grenzen || grenzen.length < 2) return null;
+  let lo = 0, hi = grenzen.length - 1;
+  if(u <= grenzen[0] + 1 || u >= grenzen[hi] - 1) return null;
+  while(hi - lo > 1){ const m = (lo + hi) >> 1; if(grenzen[m] <= u) lo = m; else hi = m; }
+  const a = grenzen[lo], b = grenzen[hi];
+  return (u > a + 1 && u < b - 1) ? [a, b] : null;
+}
+// Lotrechter Rahmen bei u auf der Sehne des Feldes: X waagerecht längs der Sehne
+function rahmenSehne(tab, u, grenzen){
+  const F = feldBei(grenzen, u);
+  if(!F) return rahmenLot(tab, u);
+  const A = trPunkt(tab, F[0]), B = trPunkt(tab, F[1]);
+  const s = vSub(B, A);
+  if(Math.hypot(s[0], s[1]) < 1e-9) return rahmenLot(tab, u);
+  const f = (u - F[0]) / (F[1] - F[0]);
+  const ex = vNorm([s[0], s[1], 0]), ez = [0, 0, 1];
+  return {o: [A[0] + f*s[0], A[1] + f*s[1], A[2] + f*s[2]], ex, ey: vKreuz(ez, ex), ez, laenge: null};
+}
+
 /* ---------- Die Hochrichtung über einen Knick mitnehmen ----------
    rahmenBahn() holt seine Hochrichtung jedes Mal neu aus dem Lot. Für eine
    Civil-Achse ist das richtig: dort ändert sich die Richtung stetig, und jedes
@@ -10376,6 +10605,40 @@ function drehVon(dA, dB, v){
 }
 
 // Die Abschnitte zwischen den Knicken, mit durchgereichter Hochrichtung.
+/* Ecken der Bahn: die Knicke, an denen die Richtung wirklich wechselt – im
+   Grundriss oder in der Neigung. Ein Messpunkt auf gerader Strecke ist ein
+   Knick der Liste, aber keine Ecke. Verglichen wird die Richtung vom Knick zu
+   den nächsten Stützpunkten, die mindestens 1 mm entfernt sind; als Ecke gilt
+   ab etwa 0,09 gon (cos < 1 − 10⁻⁶), darunter läuft der Holm durch. */
+function eckenAusBahn(rand){
+  const tab = rand && rand.punkte, kn = rand && rand.knicke;
+  if(!tab || !kn || !kn.length) return [];
+  const aus = [];
+  for(const k of kn){
+    // Die Tabelle ist nach u sortiert: halbieren statt durchsuchen (lange Trassen, jeder Tastendruck)
+    let lo = 0, hi = tab.length - 1;
+    while(lo < hi){ const m = (lo + hi) >> 1; if(tab[m][0] < k - 1e-6) lo = m + 1; else hi = m; }
+    const i = Math.abs(tab[lo][0] - k) < 1e-6 ? lo : -1;
+    if(i < 1 || i > tab.length - 2) continue;
+    let a = i - 1, b = i + 1;
+    while(a > 0 && k - tab[a][0] < 1) a--;
+    while(b < tab.length - 1 && tab[b][0] - k < 1) b++;
+    if(k - tab[a][0] < 1 || tab[b][0] - k < 1) continue;
+    const d1 = [tab[i][1] - tab[a][1], tab[i][2] - tab[a][2], tab[i][3] - tab[a][3]];
+    const d2 = [tab[b][1] - tab[i][1], tab[b][2] - tab[i][2], tab[b][3] - tab[i][3]];
+    const cos = (d1[0]*d2[0] + d1[1]*d2[1] + d1[2]*d2[2]) / (Math.hypot(...d1) * Math.hypot(...d2));
+    if(cos < 1 - 1e-6 && (!aus.length || k - aus[aus.length-1] > 1)) aus.push(k);
+  }
+  return aus;
+}
+/* Die Ecken des Randes, auf dem das Geländer gerade steht – nur auf der Trasse */
+function gelEcken(){
+  let T = null;
+  try{ T = TRASSE; }catch(e){}
+  if(!T || !T.seiten || !$("L").readOnly) return [];
+  return eckenAusBahn(T.seiten[$("trasse-seite").value]);
+}
+
 function bahnLaeufe(tab, knicke){
   const ende = tab[tab.length-1][0];
   const g = [0, ...(knicke || []).filter(k => k > 1 && k < ende - 1), ende];
@@ -10465,13 +10728,15 @@ const UEBERLAENGE = 60;
 function ifcErzeugen(r, trasse){
   const t = r.t;
   const TR = trasse ? trasse.punkte : null;
-  const teile = TR ? segmentiere(bauteile(r), r, trasse.knicke) : bauteile(r);
+  const roh = bauteile(r);
+  const teile = TR ? segmentiere(roh, r, trasse.knicke) : roh;
   if(!teile.length) return null;
 
   /* Die Abschnitte zwischen den Knicken samt durchgereichter Hochrichtung.
      Gibt es keinen Knick, bleibt es bei einem Abschnitt — dann liefert bahn()
      genau das, was rahmenBahn() vorher geliefert hat. */
   const LAEUFE = TR ? bahnLaeufe(TR, trasse.knicke) : null;
+  const GRENZEN = TR ? feldGrenzen(r.achsen, trasse.knicke, roh) : null;
   const bahn = (u1, u2) => {
     const B = rahmenBahn(TR, u1, u2);
     if(!LAEUFE || LAEUFE.length < 2) return B;
@@ -10597,7 +10862,7 @@ function ifcErzeugen(r, trasse){
         R = rahmenKappe(TR, u);
         p = abb(R, o[0] - u, o[1], o[2]);
       } else {                                        // stehendes oder quer liegendes Teil
-        R = rahmenLot(TR, u);
+        R = rahmenSehne(TR, u, GRENZEN);               // im Feld auf der Sehne, sonst auf der Kurve
         p = abb(R, o[0] - u, o[1], o[2]);
       }
       a = dreh(R, axv);
@@ -10710,9 +10975,10 @@ function ifcErzeugen(r, trasse){
      Der Pfosten wird deshalb oben und unten überlang extrudiert und dann auf die
      Kappenebene bzw. die Handlaufunterseite zurückgeschnitten. */
   const fussUndKopf = (koerper, u, my, mz, hoehe, aufFuss) => {
-    const R = rahmenLot(TR, u);
+    // Im Feld: Rahmen auf der Sehne und Kopf unter dem Holm desselben Feldes
+    const R = rahmenSehne(TR, u, GRENZEN), F = feldBei(GRENZEN, u);
     const d = 100;                                   // mm für die örtliche Tangente
-    const B = bahn(Math.max(0, u - d), u + d);
+    const B = F ? bahn(F[0], F[1]) : bahn(Math.max(0, u - d), u + d);
     /* ---------- Der Punkt liegt LOTRECHT, die Ebene steht senkrecht zur Sehne
        Beides gehört zusammen und ist kein Widerspruch: der Pfosten ist h hoch
        LOTRECHT gemessen, und genau dort liegt die Unterseite des Handlaufs,
@@ -10784,7 +11050,8 @@ function ifcErzeugen(r, trasse){
     // Kappenebene um halbe Breite mal Neigung über die Mitte. Unten schadet es nicht,
     // die Sohle wird waagerecht geschnitten.
     const U = steht ? (q.lot ? Math.max(UEBERLAENGE, q.dx + q.dy) : UEBERLAENGE) : 0;
-    const P = setzPlatz([g.mx, g.my, g.mz - U], g.ax, g.ref, g.mx,
+    // Teile der Verankerung im Rahmen ihrer Pfostenachse
+    const P = setzPlatz([g.mx, g.my, g.mz - U], g.ax, g.ref, q.pfostenAchse != null ? q.pfostenAchse : g.mx,
                         (TR && laengs) ? {bis: g.mx + q.dx, mVor: m.mVor, mNach: m.mNach}
                       : aufKappe      ? {kappe: true} : null);
     const dir = setz("IFCDIRECTION((0.,0.,1.));");
@@ -11394,11 +11661,12 @@ function dxfDraufsicht(r, trasse){
 
   /* Abbildung eines örtlichen Punktes (x längs, y quer) in den Grundriss.
      Ohne Trasse unverändert. Mit Trasse: ein Rahmen je Bauteil, wie in der IFC. */
+  const GRENZEN = TR ? feldGrenzen(r.achsen, trasse.knicke, roh) : null;
   const rahmen = q => {
     if(!TR) return null;
     if(q.sVon != null) return {R: rahmenBahn(TR, q.sVon, q.sBis), u: q.sVon};
-    const u = q.art === "bogen" ? q.cx : q.x + q.dx/2;
-    return {R: q.kappe ? rahmenKappe(TR, u) : rahmenLot(TR, u), u};
+    const u = q.art === "bogen" ? q.cx : q.pfostenAchse != null ? q.pfostenAchse : q.x + q.dx/2;
+    return {R: q.kappe ? rahmenKappe(TR, u) : rahmenSehne(TR, u, GRENZEN), u};
   };
   const ort = (F, x, y) => {
     if(!F) return [x, y];
@@ -12277,6 +12545,8 @@ function sonderZeigen(){
       `<option value="${a}"${a===s.art?" selected":""}>${bez}</option>`).join("");
     const wertFeld = s.art === "typ"
       ? `<select data-k="${k}" data-rolle="wert">${TYPEN.map((t,i) =>
+          // unpassende Typen nicht anbieten – außer dem schon gewählten, damit nichts still wechselt
+          i !== s.wert && sonderTypGrund(TYPEN[typIndex], t) ? "" :
           `<option value="${i}"${i===s.wert?" selected":""}>${t.kurz}</option>`).join("")}</select>`
       : s.art === "leer" ? ""
       : `<input type="text" data-zahl class="sonder-wert" data-k="${k}" data-rolle="wert" value="${Number(s.wert)||0}" step="1" min="0">`;
@@ -18728,7 +18998,7 @@ try{
       `<button type="button" data-art="${a}" aria-pressed="${a === offen.art}">${bez}</button>`).join("");
     let wertHtml = "";
     if(offen.art === "typ")
-      wertHtml = `<select id="sonderfeld-wert">${TYPEN.map((t, i) => `<option value="${i}"${i === +offen.wert ? " selected" : ""}>${t.kurz}</option>`).join("")}</select>`;
+      wertHtml = `<select id="sonderfeld-wert">${TYPEN.map((t, i) => i !== +offen.wert && sonderTypGrund(TYPEN[typIndex], t) ? "" : `<option value="${i}"${i === +offen.wert ? " selected" : ""}>${t.kurz}</option>`).join("")}</select>`;
     else if(offen.art !== "leer")
       wertHtml = `<div class="mit-einheit"><input type="text" data-zahl id="sonderfeld-wert" step="1" min="0" value="${offen.wert}"><span class="suffix">mm</span></div>`;
     const liste = alle.map(x => `${x.k + 1}. ${ARTNAME[x.s.art] || x.s.art}` +
@@ -22484,7 +22754,12 @@ try{
       let wert = 0;
       if(art === "typ"){
         const f = a[2] && typSuchen(a[2]);
-        if(!f || f.wi !== werkIndex){ sagen(`feld ${nr} typ — erlaubt sind die Typen von ${REGELWERKE[werkIndex].kurz}: ${TYPEN.map(t => t.kurz).join(" · ")}. Beispiel: feld ${nr} typ ${kurzNorm(TYPEN[0].kurz)}`, "rot"); return false; }
+        if(!f || f.wi !== werkIndex){
+          const passt = TYPEN.filter(t => !sonderTypGrund(TYPEN[typIndex], t));
+          sagen(`feld ${nr} typ — erlaubt sind die Typen von ${REGELWERKE[werkIndex].kurz}: ${passt.map(t => t.kurz).join(" · ")}. Beispiel: feld ${nr} typ ${kurzNorm(passt[0].kurz)}`, "rot"); return false;
+        }
+        const grund = sonderTypGrund(TYPEN[typIndex], TYPEN[f.ti]);
+        if(grund){ sagen(`feld ${nr} typ ${kurzNorm(TYPEN[f.ti].kurz)} geht nicht: ${grund}`, "rot"); return false; }
         wert = f.ti;
       } else if(art !== "leer"){
         const l = laengeAus(a[2], "mm");
@@ -23029,7 +23304,7 @@ try{
     }
     let liste;
     if(d && d.werte){
-      liste = d.name === "feld" ? (argIndex === 1 ? d.werte() : argIndex === 2 ? TYPEN.map(t => kurzNorm(t.kurz)) : [])
+      liste = d.name === "feld" ? (argIndex === 1 ? d.werte() : argIndex === 2 ? TYPEN.filter(t => !sonderTypGrund(TYPEN[typIndex], t)).map(t => kurzNorm(t.kurz)) : [])
             : d.name === "land" && argIndex === 1 ? (() => { const l = LAENDER.find(x => davor.length && x.id === NORM(davor[davor.length - 1])); return l ? l.faelle.map((f, k) => String(k + 1)) : []; })()
             : d.name === "station" ? (argIndex >= 2 ? d.werte() : [])
             : d.name === "gefaelle" ? (argIndex >= 1 ? d.werte() : [])
