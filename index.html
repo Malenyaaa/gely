@@ -10486,10 +10486,31 @@ const vKreuz = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1
 
 /* Lotrechter Rahmen bei u: X waagerechte Tangente, Z senkrecht.
    Für Pfosten und quer liegende Teile — die sollen lotrecht stehen. */
+/* Tangente für Pfosten und Fuß bei u, an einer Ecke so gedreht, dass beide
+   Holme auf Flächen des Rechteckpfostens treffen statt auf seine Kante
+   (Entscheidung des Nutzers, 08.12.2026). In der Winkelhalbierenden kommen
+   beide Holme um die halbe Ablenkung schräg an – bei 90° genau auf die
+   Kante. Um 45° gedreht sind es 45° weniger. Genommen wird die Lage, in der
+   sie gerader ankommen, höchstens 22,5° schräg. Auf einer Kurve oder
+   Geraden ist die Ablenkung über 2·d winzig, dann bleibt alles wie vorher.
+   Gibt {v, gedreht}. Gedreht ist v waagerecht: die Steigung der Sehne gehört
+   nicht zur neuen Richtung, rahmenKappe hebt v lotrecht in die Kappenebene. */
+function eckTangente(tab, u, d){
+  const a = trPunkt(tab, u - d), p = trPunkt(tab, u), b = trPunkt(tab, u + d);
+  const v = vSub(b, a);
+  const lA = Math.hypot(p[0] - a[0], p[1] - a[1]), lB = Math.hypot(b[0] - p[0], b[1] - p[1]);
+  if(lA < 1e-9 || lB < 1e-9) return {v, gedreht: false};
+  const c = Math.max(-1, Math.min(1, ((p[0]-a[0])*(b[0]-p[0]) + (p[1]-a[1])*(b[1]-p[1])) / (lA * lB)));
+  const h = Math.acos(c) / 2, f = h % (Math.PI / 2);
+  if(Math.min(f, Math.PI / 2 - f) <= Math.PI / 8 + 1e-9) return {v, gedreht: false};
+  const w = Math.SQRT1_2;
+  return {v: [v[0]*w - v[1]*w, v[0]*w + v[1]*w, 0], gedreht: true};
+}
+
 function rahmenLot(tab, u){
   const d = 50;                                   // mm Fühlerabstand für die Tangente
   const p = trPunkt(tab, u);
-  const v = vSub(trPunkt(tab, u + d), trPunkt(tab, u - d));
+  const v = eckTangente(tab, u, d).v;
   const ex = vNorm([v[0], v[1], 0]);              // Tangente, waagerecht projiziert
   const ez = [0, 0, 1];
   return {o: p, ex, ey: vKreuz(ez, ex), ez, laenge: null};
@@ -10511,7 +10532,11 @@ function rahmenKappe(tab, u){
   const d = 50;                                   // mm Fühlerabstand für die Tangente
   const p = trPunkt(tab, u);
   const ez = vNorm(trNormale(tab, u));
-  const v = vSub(trPunkt(tab, u + d), trPunkt(tab, u - d));
+  const E = eckTangente(tab, u, d);                // an der Ecke wie der Pfosten gedreht
+  let v = E.v;
+  // Gedreht (waagerecht): lotrecht in die Kappenebene heben, damit Fuß und Pfosten
+  // im Grundriss gleich stehen; sonst wie bisher längs der Normalen projizieren
+  if(E.gedreht && Math.abs(ez[2]) > 1e-9) v = [v[0], v[1], -(ez[0]*v[0] + ez[1]*v[1]) / ez[2]];
   const s = v[0]*ez[0] + v[1]*ez[1] + v[2]*ez[2];
   const ex = vNorm(vSub(v, [ez[0]*s, ez[1]*s, ez[2]*s]));
   return {o: p, ex, ey: vKreuz(ez, ex), ez, laenge: null};
