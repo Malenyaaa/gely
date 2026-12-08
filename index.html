@@ -9915,9 +9915,17 @@ function laengsAbschnitte(r, x1, x2){
 
 /* Holme: zusätzlich an Feldern unterbrochen, in denen sie nichts zu suchen
    haben — ein Rahmenfeld füllt die ganze Öffnung, ein Feld ohne Füllung soll
-   offen sein. Ein durchlaufender Holm schnitte mitten hindurch. */
+   offen sein. Ein durchlaufender Holm schnitte mitten hindurch.
+   An einer Ecke endet der Holm am Eckpfosten, gerade geschnitten, und der
+   nächste Lauf beginnt dort neu (Entscheidung des Nutzers, 08.12.2026). Auf
+   Gehrung lief die Spitze in spitzen Ecken hinten aus dem Pfosten heraus; so
+   liegt die Stirn im Pfosten, weil der Holm nicht breiter ist als er, und
+   gefertigt wird ohnehin je Lauf. Nicht bei durchlaufender Teilung (Gel 5):
+   dort liegt der Holm über dem Kurzpfosten, und gerade Stirnen ließen außen
+   einen offenen Keil; er bleibt auf Gehrung. */
 function holmAbschnitte(r, x1, x2){
   const luecken = fugenLuecken(r, x1, x2);
+  if(!r.durchlaufend) for(const k of r.ecken || []) if(k > x1 && k < x2) luecken.push([k, k]);
   if(r.felder) for(const fd of r.felder){
     const frei = fd.sonder && fd.sonder.leer !== undefined;
     if(!frei && feldTyp(r, fd).holme && !holmFeldTyp(r, fd)) continue;
@@ -10704,13 +10712,23 @@ function segmentiere(teile, r, knicke){
                    (q.art === "quader" && q.dx > q.dz && q.achse !== "y" && q.achse !== "z");
     if(!laengs || x2 - x1 <= 1){ aus.push(q); continue; }
     const schnitte = [x1, ...grenzen.filter(g => g > x1 + 1 && g < x2 - 1), x2];
+    /* Endet das Teil genau an einer Ecke (Holme, seit 08.12.2026), merkt es
+       sich den Nachbarlauf: es endet dort gerade an der Pfostenachse, und die
+       Gehrung schneidet nur innen weg, was im anderen Holm steckt. */
+    // Nur an einer Ecke: Knick mit Pfosten auf beiden Seiten (nicht am Endpfosten)
+    const anKnick = x => (knicke || []).some(k => Math.abs(k - x) <= 1) &&
+                         r.achsen.some(g => g < x - 1) && r.achsen.some(g => g > x + 1);
+    const vor = anKnick(x1) ? grenzen.filter(g => g < x1 - 1) : [];
+    const nach = anKnick(x2) ? grenzen.filter(g => g > x2 + 1) : [];
     for(let i = 0; i < schnitte.length - 1; i++){
       const a = schnitte[i], b = schnitte[i+1];
       // Nachbarn merken – daraus entsteht später die Gehrung am Stoß
       const s = Object.assign({}, q, {
         x: a, sVon: a, sBis: b,
         sVorVon:  i > 0                     ? schnitte[i-1] : null,
-        sNachBis: i < schnitte.length - 2   ? schnitte[i+2] : null
+        sNachBis: i < schnitte.length - 2   ? schnitte[i+2] : null,
+        sEckeVor:  i === 0 && vor.length                     ? vor[vor.length-1] : null,
+        sEckeNach: i === schnitte.length - 2 && nach.length  ? nach[0]           : null
       });
       if(q.art === "profil") s.laenge = b - a; else s.dx = b - a;
       aus.push(s);
@@ -10927,6 +10945,19 @@ function ifcErzeugen(r, trasse){
     }
     if(q.sNachBis != null){
       const dNach = richt(q.sBis, q.sNachBis);
+      const n = vNorm([dSelbst[0]+dNach[0], dSelbst[1]+dNach[1], dSelbst[2]+dNach[2]]);
+      k = setz(`IFCBOOLEANCLIPPINGRESULT(.DIFFERENCE.,${k},${halbraum(stossPunkt(q, q.sBis), n, false)});`);
+    }
+    /* Gerades Ende an einer Ecke: ohne Überlänge, die Gehrung nimmt nur die
+       Innenseite. Unter 0,5 mm Tiefe (fast gerader Knick) bliebe nur ein Splitter. */
+    const tief = d => (q.dy || 0) / 2 * Math.tan(Math.acos(Math.max(-1, Math.min(1, d[0]*dSelbst[0] + d[1]*dSelbst[1] + d[2]*dSelbst[2]))) / 2) > 0.5;
+    if(q.sEckeVor != null && tief(richt(q.sEckeVor, q.sVon))){
+      const dVor = richt(q.sEckeVor, q.sVon);
+      const n = vNorm([dVor[0]+dSelbst[0], dVor[1]+dSelbst[1], dVor[2]+dSelbst[2]]);
+      k = setz(`IFCBOOLEANCLIPPINGRESULT(.DIFFERENCE.,${k},${halbraum(stossPunkt(q, q.sVon), n, true)});`);
+    }
+    if(q.sEckeNach != null && tief(richt(q.sBis, q.sEckeNach))){
+      const dNach = richt(q.sBis, q.sEckeNach);
       const n = vNorm([dSelbst[0]+dNach[0], dSelbst[1]+dNach[1], dSelbst[2]+dNach[2]]);
       k = setz(`IFCBOOLEANCLIPPINGRESULT(.DIFFERENCE.,${k},${halbraum(stossPunkt(q, q.sBis), n, false)});`);
     }
